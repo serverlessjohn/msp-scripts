@@ -4,6 +4,7 @@ PowerShell scripts for day-to-day MSP work on client machines. Each script lives
 
 | Script | What it does |
 |--------|--------------|
+| [server-roles](server-roles/) | Shows what a Windows server is and does in plain English: summary, roles, features, FSMO roles and key services |
 | [speedtest](speedtest/) | Runs an Ookla Speedtest on a Windows machine without installing anything, then cleans up |
 
 ## Running a script
