@@ -1,2 +1,5 @@
 # LAPS diagnostics output (contains device and tenant identifiers)
 LapsDiagnostics/
+
+# MFA report output (contains user names and MFA status)
+MFA_Report_*.csv
