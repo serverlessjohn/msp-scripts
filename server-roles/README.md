@@ -1,31 +1,43 @@
 # Get-ServerRoles
 
-Tells you what a Windows server is and what it's doing, in plain English. The script only reads information and changes nothing on the server.
+Documents a Windows server in Markdown, ready to paste into your documentation. It reports what the server is, which roles and applications are in use, what stops if it goes offline, and what still needs checking by a person. The script only reads information and changes no server settings.
 
 Useful when you walk into an unfamiliar environment (a new client, an inherited server, an undocumented box in a closet) and need to know a server's job before you touch it.
 
 ## What it shows
 
-- **Server summary**: name, OS and build, domain or workgroup, domain role, hardware, last boot time
-- **Installed roles and role services**: indented so you can see which services belong to which role
-- **Installed features**
-- **FSMO roles**: only on a domain controller
-- **Key application services**: SQL Server, Exchange, Veeam, IIS, DHCP, DNS, AD DS, Remote Desktop, Print Spooler, WSUS and File Sharing, with status and startup type
+- **Purpose**: a one-line summary of what the server was detected doing
+- **Server details, network and disks**
+- **Installed roles**: installed does not mean in use
+- **Workloads, when present**: domain controllers and FSMO roles, DNS, DHCP, RADIUS clients, shared printers, file shares, Hyper-V virtual machines, IIS websites and SQL Server
+- **Installed applications**: non-Microsoft only
+- **Agents and other services**: backup, security and management agents, plus any other running application services with their publisher and signature
+- **Impact if offline**
+- **Risks and recommendations**: low disk space, a single domain controller, nearly full DHCP scopes, support end dates and similar
+- **Items to verify**: anything the script could not read or a person needs to confirm
 
-On Windows 10/11 it shows the summary and services, and says there are no server roles.
+If a check fails, the report says "Could not be read" instead of "None found".
 
 ## Usage
 
-From a copy of the script:
+Run these from an elevated (Run as Administrator) PowerShell window. The script stops if it is not elevated.
+
+Copy the report to the clipboard:
 
 ```powershell
-.\Get-ServerRoles.ps1
+.\Get-ServerRoles.ps1 | Set-Clipboard
 ```
 
-Save the report to a text file (to attach to a ticket or the client's documentation):
+Also find the newest file in each file share (can be slow on large shares):
 
 ```powershell
-.\Get-ServerRoles.ps1 | Out-File "$env:USERPROFILE\Desktop\$env:COMPUTERNAME-roles.txt"
+.\Get-ServerRoles.ps1 -CheckShareActivity | Set-Clipboard
+```
+
+Save the report to a file (the folder must already exist):
+
+```powershell
+.\Get-ServerRoles.ps1 | Out-File "C:\scripts\$env:COMPUTERNAME.md" -Encoding utf8
 ```
 
 Run it against a remote server (PowerShell remoting must be enabled):
@@ -42,48 +54,35 @@ powershell -ExecutionPolicy Bypass -File .\Get-ServerRoles.ps1
 
 ## Example output
 
-```
-=== SERVER SUMMARY ===
-Name         : DC01
-OS           : Microsoft Windows Server 2019 Standard (Build 17763)
-Domain/WG    : contoso.local
-Domain role  : Domain controller (PDC Emulator)
-Manufacturer : Dell Inc. PowerEdge R740
-Last boot    : 11/28/2026 2:14:07 AM
+Shortened, from a made-up server:
 
-=== INSTALLED ROLES & ROLE SERVICES ===
-Active Directory Domain Services  [AD-Domain-Services]
-DHCP Server  [DHCP]
-DNS Server  [DNS]
-File and Storage Services  [FileAndStorage-Services]
-    File and iSCSI Services  [File-Services]
-        File Server  [FS-FileServer]
-    Storage Services  [Storage-Services]
+```markdown
+**PURPOSE**
 
-=== INSTALLED FEATURES ===
-Group Policy Management  [GPMC]
-Remote Server Administration Tools  [RSAT]
-    Role Administration Tools  [RSAT-Role-Tools]
-...
+DC01 is a domain controller (PDC Emulator) in contoso.local. Detected uses: Active Directory authentication and Group Policy; DNS; DHCP; print server.
 
-=== FSMO ROLES ===
-Schema master               DC01.contoso.local
-Domain naming master        DC01.contoso.local
-PDC                         DC01.contoso.local
-RID pool manager            DC01.contoso.local
-Infrastructure master       DC01.contoso.local
-The command completed successfully.
+**DHCP SCOPES**
 
-=== KEY APPLICATION SERVICES DETECTED ===
-Active Directory Domain Services              Running    Automatic
-DHCP Server                                   Running    Automatic
-DNS Server                                    Running    Automatic
-Print Spooler                                 Running    Automatic
-Server                                        Running    Automatic
+- **Office LAN** (192.168.1.0, Active): 192.168.1.50 to 192.168.1.200, 134 in use, 17 free (89%), failover: no
+
+**IMPACT IF OFFLINE**
+
+- This is the only domain controller. Domain authentication and Group Policy will be unavailable, and computers may allow cached sign-in only.
+- Printing through the shared printers on this server will stop.
+
+**RISKS AND RECOMMENDATIONS**
+
+- **Low disk space:** Drive C: has 12% free.
+- **DHCP scope nearly full:** Office LAN.
+
+**ITEMS TO VERIFY (remove once confirmed)**
+
+- **Backups:** confirm the last successful backup and the last tested restore.
 ```
 
 ## Notes
 
-- Requires Windows PowerShell 5.1. Works on Windows Server 2012 R2 and later.
-- Run from an elevated (Run as Administrator) PowerShell window for the most complete results.
-- `netdom` for the FSMO section is present on domain controllers by default.
+- Requires Windows PowerShell 5.1.
+- The report contains internal details such as IP addresses, the serial number and share paths. Store it with the client's documentation, not anywhere public.
+- To recognize more agents, add them to `$agentTypes` in the script.
+- Support end dates come from tables in the script. Versions not in the tables are listed under Items to Verify.
